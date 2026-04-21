@@ -17,7 +17,9 @@ public class CitaService
 
     private static readonly HashSet<string> TiposValidos = new(StringComparer.OrdinalIgnoreCase)
     {
-        "consulta", "seguimiento", "urgencia", "procedimiento"
+        "consulta", "seguimiento", "urgencia", "procedimiento",
+        "limpieza", "extraccion", "endodoncia", "ortodoncia",
+        "implante", "estetica"
     };
 
     private readonly AppDbContext _db;

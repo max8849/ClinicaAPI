@@ -20,7 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<SmsService>();
 builder.Services.AddScoped<RecordatorioService>();
-builder.Services.AddHostedService<RecordatorioJob>();
+// builder.Services.AddHostedService<RecordatorioJob>(); // Twilio deshabilitado
 
 // ── JWT ───────────────────────────────────────────────────────────────
 builder.Services
@@ -33,7 +33,7 @@ builder.Services
         if (string.IsNullOrWhiteSpace(key))
             throw new InvalidOperationException("La configuración Jwt:Key es obligatoria.");
 
-        options.RequireHttpsMetadata = false;
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.SaveToken = true;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -190,7 +190,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
-    await DbInitializer.SeedAsync(db);
+    await DbInitializer.SeedAsync(db, app.Configuration, app.Environment);
 }
 
 app.Run();

@@ -9,14 +9,14 @@ namespace MediCare.API.Services;
 public class RecordatorioService
 {
     private readonly AppDbContext _db;
-    private readonly SmsService   _sms;
+    private readonly SmsService _sms;
     private readonly ILogger<RecordatorioService> _logger;
 
     public RecordatorioService(AppDbContext db, SmsService sms,
         ILogger<RecordatorioService> logger)
     {
-        _db     = db;
-        _sms    = sms;
+        _db = db;
+        _sms = sms;
         _logger = logger;
     }
 
@@ -25,7 +25,6 @@ public class RecordatorioService
     {
         var manana = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
 
-        // Citas de mañana sin recordatorio enviado, con teléfono disponible
         var citas = await _db.Citas
             .AsNoTracking()
             .Include(x => x.Paciente)
@@ -42,7 +41,6 @@ public class RecordatorioService
         foreach (var cita in citas)
         {
             await EnviarParaCitaAsync(cita, "sms", ct);
-            // Pequeña pausa para no saturar la API de Twilio
             await Task.Delay(300, ct);
         }
     }
@@ -65,7 +63,7 @@ public class RecordatorioService
         return MapDto(rec);
     }
 
-    // ── Listar recordatorios ──────────────────────────────────────────
+    // ── Listar recordatorios de una cita ─────────────────────────────
     public async Task<IReadOnlyCollection<RecordatorioDTO>> GetByCitaAsync(
         int citaId, CancellationToken ct = default)
     {
@@ -79,23 +77,40 @@ public class RecordatorioService
         return recs.Select(MapDto).ToList();
     }
 
-    // ── Stats para el dashboard ───────────────────────────────────────
+    // ── Recordatorios por fecha de cita ───────────────────────────────
+    public async Task<List<RecordatorioDTO>> GetByFechaAsync(
+        string fecha, CancellationToken ct = default)
+    {
+        if (!DateOnly.TryParseExact(fecha, "yyyy-MM-dd", null,
+            System.Globalization.DateTimeStyles.None, out var fechaParsed))
+            throw new ApiException(StatusCodes.Status400BadRequest, "Formato de fecha inválido");
+
+        var recs = await _db.RecordatoriosEnviados
+            .AsNoTracking()
+            .Include(r => r.Cita).ThenInclude(c => c.Paciente)
+            .Where(r => r.Cita.Fecha == fechaParsed)
+            .OrderByDescending(r => r.EnviadoAt)
+            .ToListAsync(ct);
+
+        return recs.Select(MapDto).ToList();
+    }
+
+    // ── Stats para el dashboard / reportes ────────────────────────────
     public async Task<RecordatorioStatsDTO> GetStatsAsync(
         DateOnly desde, DateOnly hasta, CancellationToken ct = default)
     {
         var recs = await _db.RecordatoriosEnviados
             .AsNoTracking()
-            .Include(x => x.Cita)
             .Where(x => DateOnly.FromDateTime(x.EnviadoAt) >= desde &&
                         DateOnly.FromDateTime(x.EnviadoAt) <= hasta)
             .ToListAsync(ct);
 
-        var total       = recs.Count;
+        var total = recs.Count;
         var confirmados = recs.Count(x => x.Respuesta == "SI");
         var cancelados = recs.Count(x => x.Respuesta == "NO");
         var sinResp = recs.Count(x => x.Respuesta == null);
         var errores = recs.Count(x => x.Estado == "error");
-        var pctResp     = total > 0
+        var pctResp = total > 0
             ? Math.Round((decimal)(confirmados + cancelados) / total * 100, 1)
             : 0m;
 
@@ -106,55 +121,76 @@ public class RecordatorioService
     public async Task ProcesarRespuestaAsync(
         string cuerpoMensaje, string telefonoPaciente, CancellationToken ct = default)
     {
-        var citaId = ExtraerCitaId(cuerpoMensaje);
-        if (citaId <= 0)
-        {
-            _logger.LogWarning("Webhook: no se pudo extraer citaId del mensaje: {Body}", cuerpoMensaje);
-            return;
-        }
-
         var respuesta = NormalizarRespuesta(cuerpoMensaje);
         if (respuesta is null)
         {
-            _logger.LogInformation("Webhook: respuesta no reconocida '{Body}' para cita {Id}",
-                cuerpoMensaje, citaId);
+            _logger.LogInformation("Webhook: respuesta no reconocida '{Body}'", cuerpoMensaje);
             return;
         }
 
-        // Actualiza el recordatorio
-        var rec = await _db.RecordatoriosEnviados
-            .Where(x => x.CitaId == citaId)
-            .OrderByDescending(x => x.EnviadoAt)
-            .FirstOrDefaultAsync(ct);
+        // Limpiar prefijo whatsapp: y código de país
+        var telLimpio = telefonoPaciente
+            .Replace("whatsapp:", "")
+            .Trim();
+        telLimpio = new string(telLimpio.Where(char.IsDigit).ToArray());
+        if (telLimpio.Length > 10) telLimpio = telLimpio[^10..];
 
-        if (rec is not null)
+        // Intento 1: buscar por Ref:{citaId} en el cuerpo del mensaje
+        var citaId = ExtraerCitaId(cuerpoMensaje);
+        RecordatorioEnviado? rec = null;
+
+        if (citaId > 0)
         {
-            rec.Respuesta     = respuesta;
-            rec.RespondidoAt  = DateTime.UtcNow;
-            rec.Estado        = respuesta == "SI" ? "confirmado" : "cancelado";
+            rec = await _db.RecordatoriosEnviados
+                .Where(x => x.CitaId == citaId)
+                .OrderByDescending(x => x.EnviadoAt)
+                .FirstOrDefaultAsync(ct);
         }
+
+        // Intento 2: si no hay Ref, buscar por teléfono (últimas 48h)
+        if (rec is null)
+        {
+            var limite = DateTime.UtcNow.AddHours(-48);
+            rec = await _db.RecordatoriosEnviados
+                .Where(x => x.Telefono.Contains(telLimpio) && x.EnviadoAt >= limite)
+                .OrderByDescending(x => x.EnviadoAt)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (rec is null)
+        {
+            _logger.LogWarning("Webhook: no se encontró recordatorio para tel {Tel}", telLimpio);
+            return;
+        }
+
+        citaId = rec.CitaId;
+
+        // Actualiza el recordatorio
+        rec.Respuesta = respuesta;
+        rec.RespondidoAt = DateTime.UtcNow;
+        rec.Estado = respuesta == "SI" ? "confirmado" : "cancelado";
 
         // Actualiza el estado de la cita
         var cita = await _db.Citas.FirstOrDefaultAsync(x => x.Id == citaId, ct);
         if (cita is not null)
         {
             if (respuesta == "SI" && cita.Estado is "programada" or "confirmada")
-            {
                 cita.Estado = "confirmada";
-            }
             else if (respuesta == "NO" && cita.Estado is "programada" or "confirmada")
             {
                 cita.Estado = "cancelada";
-                cita.Notas  = (cita.Notas is null ? "" : cita.Notas + " | ")
-                             + "Cancelada por el paciente vía recordatorio SMS";
+                cita.Notas = (cita.Notas is null ? "" : cita.Notas + " | ")
+                             + "Cancelada por el paciente vía recordatorio";
             }
         }
 
         await _db.SaveChangesAsync(ct);
-        _logger.LogInformation("Cita {CitaId} → {Estado} por respuesta del paciente", citaId, respuesta);
+        _logger.LogInformation(
+            "Cita {CitaId} → {Estado} por respuesta '{Resp}' del paciente",
+            citaId, cita?.Estado, respuesta);
     }
 
-    // ── Helpers privados ──────────────────────────────────────────────
+    // ── Helpers privados ─────────────────────────────────────────────
     private async Task<RecordatorioEnviado> EnviarParaCitaAsync(
         Cita cita, string canal, CancellationToken ct)
     {
@@ -181,11 +217,11 @@ public class RecordatorioService
 
         var rec = new RecordatorioEnviado
         {
-            CitaId    = cita.Id,
-            Telefono  = cita.Paciente.Telefono,
-            Canal     = canal,
+            CitaId = cita.Id,
+            Telefono = cita.Paciente.Telefono,
+            Canal = canal,
             TwilioSid = sid,
-            Estado    = estado,
+            Estado = estado,
             EnviadoAt = DateTime.UtcNow
         };
 
@@ -199,8 +235,8 @@ public class RecordatorioService
     private static int ExtraerCitaId(string? body)
     {
         if (string.IsNullOrWhiteSpace(body)) return 0;
-        var m = System.Text.RegularExpressions.Regex.Match(body, @"Ref:(\d+)", 
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var m = System.Text.RegularExpressions.Regex.Match(
+            body, @"Ref:(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return m.Success && int.TryParse(m.Groups[1].Value, out var id) ? id : 0;
     }
 
@@ -208,27 +244,10 @@ public class RecordatorioService
     {
         if (string.IsNullOrWhiteSpace(body)) return null;
         var upper = body.Trim().ToUpperInvariant()
-            .Replace("Í", "I").Replace("í", "i"); // "SÍ" → "SI"
+            .Replace("Í", "I").Replace("í", "i");
         return upper is "SI" or "S" or "1" or "YES" or "SÍ" ? "SI"
-             : upper is "NO" or "N" or "0"              ? "NO"
+             : upper is "NO" or "N" or "0" ? "NO"
              : null;
-    }
-    public async Task<List<RecordatorioDTO>> GetByFechaAsync(string fecha, CancellationToken cancellationToken)
-    {
-        if (!DateOnly.TryParseExact(fecha, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var fechaParsed))
-            throw new ApiException(400, "Formato de fecha inválido");
-
-        return await _db.RecordatoriosEnviados
-            .Include(r => r.Cita).ThenInclude(c => c.Paciente)
-            .Where(r => r.Cita.Fecha == fechaParsed)
-            .OrderByDescending(r => r.EnviadoAt)
-            .Select(r => new RecordatorioDTO(
-                r.Id, r.CitaId, r.Cita.Folio,
-                $"{r.Cita.Paciente.Nombre} {r.Cita.Paciente.ApellidoPaterno}".Trim(),
-                r.Telefono, r.Canal, r.Estado, r.Respuesta,
-                r.EnviadoAt.ToString("o"), r.RespondidoAt.HasValue ? r.RespondidoAt.Value.ToString("o") : null
-            ))
-            .ToListAsync(cancellationToken);
     }
 
     private static RecordatorioDTO MapDto(RecordatorioEnviado r) => new(
