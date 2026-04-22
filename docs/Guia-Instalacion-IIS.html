@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediCare API — Guía de Instalación en IIS</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.7;
+      color: #1a1a2e;
+      background: #f8f9fa;
+    }
+
+    .page {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 60px 70px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.08);
+    }
+
+    /* Portada */
+    .cover {
+      text-align: center;
+      padding: 60px 0 50px;
+      border-bottom: 3px solid #1565c0;
+      margin-bottom: 50px;
+    }
+    .cover .logo {
+      font-size: 42px;
+      font-weight: 700;
+      color: #1565c0;
+      letter-spacing: -1px;
+    }
+    .cover .logo span { color: #e53935; }
+    .cover h1 {
+      font-size: 26px;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin: 18px 0 8px;
+    }
+    .cover .subtitle {
+      font-size: 15px;
+      color: #666;
+    }
+    .cover .meta {
+      margin-top: 30px;
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      font-size: 13px;
+      color: #888;
+    }
+    .cover .meta span strong { color: #444; }
+
+    /* TOC */
+    .toc {
+      background: #f0f4ff;
+      border-left: 4px solid #1565c0;
+      border-radius: 0 8px 8px 0;
+      padding: 24px 28px;
+      margin-bottom: 48px;
+    }
+    .toc h2 { font-size: 15px; color: #1565c0; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .toc ol { padding-left: 20px; }
+    .toc li { margin: 5px 0; }
+    .toc a { color: #1565c0; text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    /* Secciones */
+    h2.section {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1565c0;
+      border-bottom: 2px solid #e3eaff;
+      padding-bottom: 8px;
+      margin: 44px 0 20px;
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin: 22px 0 10px;
+    }
+    p { margin-bottom: 12px; color: #333; }
+
+    /* Pasos numerados */
+    .steps { counter-reset: step; }
+    .step {
+      display: flex;
+      gap: 18px;
+      margin-bottom: 18px;
+      align-items: flex-start;
+    }
+    .step-num {
+      counter-increment: step;
+      min-width: 32px;
+      height: 32px;
+      background: #1565c0;
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step-body { flex: 1; }
+    .step-body strong { display: block; margin-bottom: 4px; font-size: 14px; }
+
+    /* Código */
+    pre {
+      background: #0d1117;
+      color: #e6edf3;
+      border-radius: 8px;
+      padding: 18px 20px;
+      overflow-x: auto;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      margin: 10px 0 14px;
+    }
+    code {
+      background: #eef2ff;
+      color: #1565c0;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: 12.5px;
+    }
+    pre code { background: transparent; color: inherit; padding: 0; }
+
+    /* Comentarios en código */
+    .cm { color: #8b949e; }
+    .kw { color: #ff7b72; }
+    .st { color: #a5d6ff; }
+    .va { color: #79c0ff; }
+    .nu { color: #f2cc60; }
+
+    /* Alertas */
+    .alert {
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin: 14px 0;
+      font-size: 13.5px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .alert .icon { font-size: 18px; flex-shrink: 0; line-height: 1.4; }
+    .alert-info    { background: #e3f0ff; border-left: 4px solid #1565c0; }
+    .alert-warn    { background: #fff8e1; border-left: 4px solid #f9a825; }
+    .alert-danger  { background: #fdecea; border-left: 4px solid #e53935; }
+    .alert-success { background: #e8f5e9; border-left: 4px solid #2e7d32; }
+
+    /* Tabla */
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+    th { background: #1565c0; color: #fff; padding: 10px 14px; text-align: left; }
+    td { padding: 9px 14px; border-bottom: 1px solid #e8eaf0; vertical-align: top; }
+    tr:nth-child(even) td { background: #f7f9ff; }
+
+    /* Checklist */
+    .checklist { list-style: none; padding: 0; }
+    .checklist li { padding: 5px 0 5px 28px; position: relative; }
+    .checklist li::before { content: "☐"; position: absolute; left: 0; color: #1565c0; font-size: 16px; line-height: 1.2; }
+
+    /* Badge */
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-left: 6px;
+    }
+    .badge-blue   { background: #e3f0ff; color: #1565c0; }
+    .badge-green  { background: #e8f5e9; color: #2e7d32; }
+    .badge-orange { background: #fff3e0; color: #e65100; }
+
+    /* Divisor */
+    hr { border: none; border-top: 1px solid #e8eaf0; margin: 36px 0; }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding-top: 40px;
+      border-top: 2px solid #e3eaff;
+      margin-top: 60px;
+      color: #aaa;
+      font-size: 12px;
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { box-shadow: none; padding: 30px 40px; }
+      pre { white-space: pre-wrap; }
+      h2.section { page-break-before: always; }
+      .cover { page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- PORTADA -->
+  <div class="cover">
+    <div class="logo">Medi<span>Care</span> API</div>
+    <h1>Guía de Instalación en IIS + SQL Server</h1>
+    <p class="subtitle">Despliegue de backend .NET 8 en Windows Server con IIS</p>
+    <div class="meta">
+      <span><strong>Versión:</strong> 2.0</span>
+      <span><strong>Plataforma:</strong> Windows Server + IIS</span>
+      <span><strong>Runtime:</strong> .NET 8</span>
+      <span><strong>Base de datos:</strong> SQL Server</span>
+    </div>
+  </div>
+
+  <!-- ÍNDICE -->
+  <div class="toc">
+    <h2>Contenido</h2>
+    <ol>
+      <li><a href="#requisitos">Requisitos previos del servidor</a></li>
+      <li><a href="#sqlserver">Instalar y configurar SQL Server</a></li>
+      <li><a href="#dotnet">Instalar .NET 8 Hosting Bundle</a></li>
+      <li><a href="#publicar">Publicar la aplicación</a></li>
+      <li><a href="#iis">Configurar IIS</a></li>
+      <li><a href="#envvars">Configurar variables de entorno (credenciales)</a></li>
+      <li><a href="#arranque">Primer arranque — migraciones y cuenta admin</a></li>
+      <li><a href="#https">Configurar HTTPS (SSL)</a></li>
+      <li><a href="#verificar">Verificar que todo funciona</a></li>
+      <li><a href="#troubleshooting">Solución de problemas comunes</a></li>
+    </ol>
+  </div>
+
+  <!-- 1. REQUISITOS -->
+  <h2 class="section" id="requisitos">1. Requisitos previos del servidor</h2>
+
+  <p>Antes de comenzar, asegúrate de tener acceso de administrador al servidor Windows y que cumple los siguientes requisitos:</p>
+
+  <table>
+    <tr><th>Componente</th><th>Versión mínima</th><th>Notas</th></tr>
+    <tr><td>Windows Server</td><td>2016 / 2019 / 2022</td><td>También funciona en Windows 10/11 Pro</td></tr>
+    <tr><td>IIS</td><td>10.0</td><td>Incluido en Windows Server, requiere activación</td></tr>
+    <tr><td>.NET 8 Hosting Bundle</td><td>8.0.x</td><td>Se instala en el paso 3</td></tr>
+    <tr><td>SQL Server</td><td>2019 / 2022</td><td>Express es suficiente para inicio</td></tr>
+    <tr><td>RAM</td><td>2 GB mínimo</td><td>4 GB recomendado</td></tr>
+    <tr><td>Disco</td><td>500 MB libres</td><td>Para app + base de datos</td></tr>
+  </table>
+
+  <h3>Activar IIS en Windows Server</h3>
+  <p>Si IIS no está activado, ejecuta en PowerShell como administrador:</p>
+  <pre><code><span class="cm"># Instala IIS con los módulos necesarios</span>
+Install-WindowsFeature -Name Web-Server, Web-Asp-Net45, Web-Net-Ext45, `
+    Web-ISAPI-Ext, Web-ISAPI-Filter, Web-Default-Doc, Web-Dir-Browsing, `
+    Web-Http-Errors, Web-Static-Content, Web-Http-Logging, `
+    Web-Stat-Compression, Web-Filtering, Web-Mgmt-Console `
+    -IncludeManagementTools</code></pre>
+
+  <div class="alert alert-info">
+    <span class="icon">ℹ️</span>
+    <span>En <strong>Windows 10/11</strong> se activa desde <em>Panel de Control → Programas → Activar o desactivar características de Windows → Internet Information Services</em>.</span>
+  </div>
+
+  <hr>
+
+  <!-- 2. SQL SERVER -->
+  <h2 class="section" id="sqlserver">2. Instalar y configurar SQL Server</h2>
+
+  <div class="alert alert-info">
+    <span class="icon">ℹ️</span>
+    <span>Si ya tienes SQL Server instalado en el servidor, puedes saltar al paso de <strong>crear el inicio de sesión</strong>.</span>
+  </div>
+
+  <h3>2.1 Descargar e instalar SQL Server</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Descarga SQL Server 2022 Express (gratuito)</strong>
+        Visita <code>https://www.microsoft.com/es-es/sql-server/sql-server-downloads</code> y descarga la edición <strong>Express</strong>.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Ejecuta el instalador</strong>
+        Elige <em>"Instalación básica"</em> para la configuración predeterminada. El nombre de instancia por defecto será <code>SQLEXPRESS</code>.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Instala SQL Server Management Studio (SSMS)</strong>
+        Descárgalo desde el mismo enlace. Es la herramienta visual para administrar la base de datos.
+      </div>
+    </div>
+  </div>
+
+  <h3>2.2 Habilitar autenticación mixta y TCP/IP</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Abre SSMS y conéctate con Windows Authentication</strong>
+        Servidor: <code>.\SQLEXPRESS</code> (o el nombre que tenga tu instancia).
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Activa autenticación mixta</strong>
+        Clic derecho en el servidor → <em>Propiedades → Seguridad</em> → selecciona <em>"Autenticación de SQL Server y de Windows"</em> → Aceptar.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Habilita TCP/IP (si la app está en otro servidor)</strong>
+        Abre <em>SQL Server Configuration Manager → Configuración de red de SQL Server → Protocolos para SQLEXPRESS → TCP/IP → Habilitar</em>.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>Reinicia el servicio SQL Server</strong>
+        En <em>SQL Server Configuration Manager → Servicios de SQL Server</em>, clic derecho en <em>SQL Server (SQLEXPRESS)</em> → Reiniciar.
+      </div>
+    </div>
+  </div>
+
+  <h3>2.3 Crear usuario dedicado para la app</h3>
+  <p>Ejecuta este script en SSMS para crear un login con permisos mínimos:</p>
+  <pre><code><span class="cm">-- Crear el login de SQL Server</span>
+<span class="kw">CREATE LOGIN</span> medicare_app <span class="kw">WITH PASSWORD</span> = <span class="st">'TU_PASSWORD_SEGURA'</span>;
+
+<span class="cm">-- Crear la base de datos (si no existe)</span>
+<span class="kw">CREATE DATABASE</span> MediCareDB;
+
+<span class="cm">-- Dar acceso al usuario sobre esa base de datos</span>
+<span class="kw">USE</span> MediCareDB;
+<span class="kw">CREATE USER</span> medicare_app <span class="kw">FOR LOGIN</span> medicare_app;
+
+<span class="cm">-- Permisos necesarios (db_owner para que EF Core aplique migraciones)</span>
+<span class="kw">ALTER ROLE</span> db_owner <span class="kw">ADD MEMBER</span> medicare_app;</code></pre>
+
+  <div class="alert alert-warn">
+    <span class="icon">⚠️</span>
+    <span>Reemplaza <code>TU_PASSWORD_SEGURA</code> por una contraseña real. Guárdala en un lugar seguro, la necesitarás para la cadena de conexión.</span>
+  </div>
+
+  <hr>
+
+  <!-- 3. .NET -->
+  <h2 class="section" id="dotnet">3. Instalar .NET 8 Hosting Bundle</h2>
+
+  <p>El <strong>Hosting Bundle</strong> incluye el runtime de .NET y el módulo ASP.NET Core para IIS. Es indispensable.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Descarga el Hosting Bundle</strong>
+        Ve a <code>https://dotnet.microsoft.com/download/dotnet/8.0</code> y descarga <em>"ASP.NET Core Runtime — Hosting Bundle"</em> (columna Windows).
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Ejecuta el instalador</strong>
+        Acepta los términos y completa la instalación. No requiere configuración adicional.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Reinicia IIS después de instalar</strong>
+<pre><code>iisreset</code></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>Verifica la instalación</strong>
+<pre><code>dotnet --version
+<span class="cm"># Debe mostrar algo como: 8.0.x</span></code></pre>
+      </div>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- 4. PUBLICAR -->
+  <h2 class="section" id="publicar">4. Publicar la aplicación</h2>
+
+  <p>Desde tu máquina de desarrollo, genera los archivos de publicación que subirás al servidor.</p>
+
+  <h3>Opción A — Línea de comandos (recomendado)</h3>
+  <p>Ejecuta en la carpeta raíz del proyecto:</p>
+  <pre><code><span class="cm"># Publica para Windows x64, modo self-contained desactivado (usa el runtime instalado en el servidor)</span>
+dotnet publish -c Release -r win-x64 --no-self-contained -o ./publish</code></pre>
+
+  <p>Esto genera la carpeta <code>./publish</code> con todos los archivos listos.</p>
+
+  <h3>Opción B — Visual Studio</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">Clic derecho en el proyecto → <em>Publicar</em></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">Selecciona <em>"Carpeta"</em> como destino</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">Configuración: <em>Release</em>, Framework Dependent, win-x64</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">Haz clic en <em>Publicar</em></div>
+    </div>
+  </div>
+
+  <h3>Subir archivos al servidor</h3>
+  <p>Copia la carpeta <code>publish</code> al servidor. Ruta sugerida:</p>
+  <pre><code>C:\inetpub\wwwroot\MediCareAPI\</code></pre>
+
+  <div class="alert alert-warn">
+    <span class="icon">⚠️</span>
+    <span>No copies <code>appsettings.Development.json</code> al servidor. Solo necesitas los archivos compilados, <code>appsettings.json</code> y <code>web.config</code>.</span>
+  </div>
+
+  <hr>
+
+  <!-- 5. IIS -->
+  <h2 class="section" id="iis">5. Configurar IIS</h2>
+
+  <h3>5.1 Crear el Application Pool</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">Abre <strong>Administrador de IIS</strong> (<code>inetmgr</code>)</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Clic derecho en "Grupos de aplicaciones" → "Agregar grupo de aplicaciones"</strong>
+        <ul style="margin-top:6px; padding-left:20px;">
+          <li>Nombre: <code>MediCareAPI</code></li>
+          <li>Versión de .NET CLR: <strong>Sin código administrado</strong></li>
+          <li>Modo de canalización: <strong>Integrado</strong></li>
+        </ul>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Configura la identidad del pool</strong>
+        Clic derecho en <code>MediCareAPI</code> → <em>Configuración avanzada → Identidad</em>.
+        Puedes usar <code>ApplicationPoolIdentity</code> (predeterminado) o una cuenta de servicio dedicada.
+      </div>
+    </div>
+  </div>
+
+  <h3>5.2 Crear el sitio web</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Clic derecho en "Sitios" → "Agregar sitio web"</strong>
+        <ul style="margin-top:6px; padding-left:20px;">
+          <li>Nombre del sitio: <code>MediCareAPI</code></li>
+          <li>Grupo de aplicaciones: <code>MediCareAPI</code></li>
+          <li>Ruta de acceso física: <code>C:\inetpub\wwwroot\MediCareAPI</code></li>
+          <li>Puerto: <code>80</code> (o el que uses, ej. 5000)</li>
+          <li>Nombre de host: tu dominio, ej. <code>api.mdental.mx</code></li>
+        </ul>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Permisos sobre la carpeta</strong>
+        La identidad del Application Pool necesita leer la carpeta:
+<pre><code><span class="cm"># Dar permisos de lectura/escritura al pool (ejecutar en PowerShell admin)</span>
+icacls "C:\inetpub\wwwroot\MediCareAPI" /grant "IIS AppPool\MediCareAPI:(OI)(CI)RX" /T
+icacls "C:\inetpub\wwwroot\MediCareAPI" /grant "IIS AppPool\MediCareAPI:(OI)(CI)W" /T</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <h3>5.3 Verificar web.config</h3>
+  <p>El archivo <code>web.config</code> es generado automáticamente al publicar. Debe verse así:</p>
+  <pre><code><span class="cm">&lt;?xml version="1.0" encoding="utf-8"?&gt;</span>
+&lt;<span class="kw">configuration</span>&gt;
+  &lt;<span class="kw">location</span> path="." inheritInChildApplications="false"&gt;
+    &lt;<span class="kw">system.webServer</span>&gt;
+      &lt;<span class="kw">handlers</span>&gt;
+        &lt;<span class="kw">add</span> name="aspNetCore" path="*" verb="*"
+             modules="AspNetCoreModuleV2"
+             resourceType="Unspecified" /&gt;
+      &lt;/<span class="kw">handlers</span>&gt;
+      &lt;<span class="kw">aspNetCore</span> processPath="dotnet"
+                  arguments=".\MediCare.API.dll"
+                  stdoutLogEnabled="<span class="nu">false</span>"
+                  stdoutLogFile=".\logs\stdout"
+                  hostingModel="inprocess" /&gt;
+    &lt;/<span class="kw">system.webServer</span>&gt;
+  &lt;/<span class="kw">location</span>&gt;
+&lt;/<span class="kw">configuration</span>&gt;</code></pre>
+
+  <div class="alert alert-info">
+    <span class="icon">ℹ️</span>
+    <span>Para ver logs de error de arranque, cambia temporalmente <code>stdoutLogEnabled</code> a <code>true</code> y crea la carpeta <code>logs</code> dentro del directorio de la app.</span>
+  </div>
+
+  <hr>
+
+  <!-- 6. VARIABLES DE ENTORNO -->
+  <h2 class="section" id="envvars">6. Configurar variables de entorno (credenciales)</h2>
+
+  <p>Todas las credenciales se configuran como <strong>variables de entorno del Application Pool</strong>, nunca en archivos de código.</p>
+
+  <div class="alert alert-danger">
+    <span class="icon">🔴</span>
+    <span>Nunca escribas contraseñas directamente en <code>appsettings.json</code> ni en <code>web.config</code>. Usa siempre variables de entorno para datos sensibles.</span>
+  </div>
+
+  <h3>Método 1 — IIS Manager (recomendado para inicio rápido)</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">En IIS Manager, selecciona el <strong>sitio MediCareAPI</strong></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">Doble clic en <strong>"Editor de configuración"</strong></div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        En la sección, navega a:<br>
+        <code>system.webServer/aspNetCore</code>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">Haz clic en <strong>environmentVariables</strong> → botón <em>"..."</em> → agrega cada variable</div>
+    </div>
+  </div>
+
+  <h3>Método 2 — PowerShell (más rápido)</h3>
+  <p>Ejecuta en PowerShell como administrador en el servidor:</p>
+  <pre><code><span class="cm"># Variables de entorno del Application Pool para MediCareAPI</span>
+$siteName = <span class="st">"MediCareAPI"</span>
+$appPath  = <span class="st">"/"</span>
+
+<span class="kw">Import-Module</span> WebAdministration
+
+<span class="kw">function</span> Set-AppEnvVar($name, $value) {
+    <span class="kw">Set-WebConfigurationProperty</span> `
+        -PSPath <span class="st">"IIS:\Sites\$siteName$appPath"</span> `
+        -Filter <span class="st">"system.webServer/aspNetCore/environmentVariables"</span> `
+        -Name <span class="st">"."</span> `
+        -Value @{ name = $name; value = $value }
+}
+
+<span class="cm"># Entorno</span>
+Set-AppEnvVar <span class="st">"ASPNETCORE_ENVIRONMENT"</span> <span class="st">"Production"</span>
+
+<span class="cm"># Cadena de conexión a SQL Server</span>
+Set-AppEnvVar <span class="st">"ConnectionStrings__Default"</span> <span class="st">"Server=.\SQLEXPRESS;Database=MediCareDB;User Id=medicare_app;Password=TU_PASSWORD_SQL;TrustServerCertificate=True"</span>
+
+<span class="cm"># Clave JWT (mínimo 32 caracteres, aleatoria)</span>
+Set-AppEnvVar <span class="st">"Jwt__Key"</span> <span class="st">"TU_CLAVE_JWT_ALEATORIA_MIN_32_CHARS"</span>
+
+<span class="cm"># Cuenta admin inicial (se crea al primer arranque)</span>
+Set-AppEnvVar <span class="st">"Seed__AdminEmail"</span>    <span class="st">"admin@mdental.mx"</span>
+Set-AppEnvVar <span class="st">"Seed__AdminPassword"</span> <span class="st">"TU_PASSWORD_ADMIN"</span>
+Set-AppEnvVar <span class="st">"Seed__AdminNombre"</span>   <span class="st">"Admin"</span>
+Set-AppEnvVar <span class="st">"Seed__AdminApellidos"</span> <span class="st">"Mdental"</span>
+
+<span class="cm"># Reiniciar el sitio para que tome los cambios</span>
+<span class="kw">Restart-WebItem</span> "IIS:\Sites\$siteName"
+<span class="kw">Write-Host</span> <span class="st">"Variables configuradas correctamente."</span></code></pre>
+
+  <h3>Variables requeridas — resumen</h3>
+  <table>
+    <tr><th>Variable</th><th>Descripción</th><th>Ejemplo</th></tr>
+    <tr>
+      <td><code>ASPNETCORE_ENVIRONMENT</code></td>
+      <td>Entorno de ejecución</td>
+      <td><code>Production</code></td>
+    </tr>
+    <tr>
+      <td><code>ConnectionStrings__Default</code></td>
+      <td>Cadena de conexión a SQL Server</td>
+      <td><code>Server=.\SQLEXPRESS;Database=MediCareDB;...</code></td>
+    </tr>
+    <tr>
+      <td><code>Jwt__Key</code></td>
+      <td>Clave secreta para firmar tokens JWT</td>
+      <td>Mínimo 32 chars aleatorios</td>
+    </tr>
+    <tr>
+      <td><code>Seed__AdminEmail</code></td>
+      <td>Email de la cuenta admin inicial</td>
+      <td><code>admin@mdental.mx</code></td>
+    </tr>
+    <tr>
+      <td><code>Seed__AdminPassword</code></td>
+      <td>Contraseña de la cuenta admin inicial</td>
+      <td>Tu contraseña segura</td>
+    </tr>
+    <tr>
+      <td><code>Seed__AdminNombre</code></td>
+      <td>Nombre del admin (opcional)</td>
+      <td><code>Admin</code></td>
+    </tr>
+    <tr>
+      <td><code>Seed__AdminApellidos</code></td>
+      <td>Apellidos del admin (opcional)</td>
+      <td><code>Mdental</code></td>
+    </tr>
+  </table>
+
+  <div class="alert alert-info">
+    <span class="icon">ℹ️</span>
+    <span>.NET usa <code>__</code> (doble guión bajo) como separador de sección en variables de entorno. <code>Jwt__Key</code> equivale a <code>Jwt:Key</code> en los archivos JSON.</span>
+  </div>
+
+  <hr>
+
+  <!-- 7. PRIMER ARRANQUE -->
+  <h2 class="section" id="arranque">7. Primer arranque — migraciones y cuenta admin</h2>
+
+  <p>Al iniciar la aplicación por primera vez, ocurre automáticamente:</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Se aplican las migraciones de Entity Framework Core</strong>
+        La app llama a <code>MigrateAsync()</code> en el arranque. Si la base de datos <code>MediCareDB</code> existe pero está vacía, EF Core crea todas las tablas automáticamente.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Se verifica si hay usuarios en la base de datos</strong>
+        Si la tabla <code>Usuarios</code> está vacía, el seeder toma los valores de <code>Seed__AdminEmail</code> y <code>Seed__AdminPassword</code> de las variables de entorno.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Se crea la cuenta admin con contraseña hasheada (BCrypt)</strong>
+        La contraseña nunca se almacena en texto plano. En arranques posteriores, si ya existen usuarios, el seeder no hace nada.
+      </div>
+    </div>
+  </div>
+
+  <div class="alert alert-success">
+    <span class="icon">✅</span>
+    <span>Después del primer arranque, puedes iniciar sesión con <strong>admin@mdental.mx</strong> y la contraseña configurada en <code>Seed__AdminPassword</code>.</span>
+  </div>
+
+  <h3>Verificar que las migraciones se aplicaron</h3>
+  <p>En SSMS, conéctate a <code>MediCareDB</code> y ejecuta:</p>
+  <pre><code><span class="kw">SELECT</span> TABLE_NAME <span class="kw">FROM</span> INFORMATION_SCHEMA.TABLES
+<span class="kw">WHERE</span> TABLE_TYPE = <span class="st">'BASE TABLE'</span>
+<span class="kw">ORDER BY</span> TABLE_NAME;</code></pre>
+  <p>Deberías ver las tablas: <code>Citas</code>, <code>Medicamentos</code>, <code>NotasEvolucion</code>, <code>Pacientes</code>, <code>Recetas</code>, <code>RecordatoriosEnviados</code>, <code>Usuarios</code>, <code>__EFMigrationsHistory</code>.</p>
+
+  <hr>
+
+  <!-- 8. HTTPS -->
+  <h2 class="section" id="https">8. Configurar HTTPS (SSL)</h2>
+
+  <h3>Opción A — Certificado propio (Let's Encrypt con Win-ACME)</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Descarga win-acme</strong>
+        Desde <code>https://www.win-acme.com</code>, descarga y extrae el ZIP.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Ejecuta el asistente</strong>
+<pre><code>wacs.exe</code></pre>
+        Sigue el menú interactivo: elige <em>Create certificate (simple for IIS)</em>, selecciona tu sitio y confirma.
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>El certificado se instala y renueva automáticamente</strong>
+        win-acme crea una tarea programada para la renovación cada 60 días.
+      </div>
+    </div>
+  </div>
+
+  <h3>Opción B — Certificado comercial (comprado)</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">Importa el certificado (<code>.pfx</code>) en el almacén de certificados de Windows: <code>certlm.msc → Personal → Certificados → Importar</code></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">En IIS Manager, edita el binding del sitio, cambia HTTP por HTTPS y selecciona el certificado importado</div>
+    </div>
+  </div>
+
+  <h3>Redirigir HTTP → HTTPS</h3>
+  <p>Agrega esto al <code>web.config</code> dentro de <code>&lt;system.webServer&gt;</code>:</p>
+  <pre><code>&lt;<span class="kw">rewrite</span>&gt;
+  &lt;<span class="kw">rules</span>&gt;
+    &lt;<span class="kw">rule</span> name="HTTP to HTTPS" stopProcessing="true"&gt;
+      &lt;<span class="kw">match</span> url="(.*)" /&gt;
+      &lt;<span class="kw">conditions</span>&gt;
+        &lt;<span class="kw">add</span> input="{HTTPS}" pattern="^OFF$" /&gt;
+      &lt;/<span class="kw">conditions</span>&gt;
+      &lt;<span class="kw">action</span> type="Redirect" url="https://{HTTP_HOST}/{R:1}" redirectType="Permanent" /&gt;
+    &lt;/<span class="kw">rule</span>&gt;
+  &lt;/<span class="kw">rules</span>&gt;
+&lt;/<span class="kw">rewrite</span>&gt;</code></pre>
+
+  <div class="alert alert-warn">
+    <span class="icon">⚠️</span>
+    <span>Para usar el módulo URL Rewrite en IIS, instálalo desde: <code>https://www.iis.net/downloads/microsoft/url-rewrite</code></span>
+  </div>
+
+  <hr>
+
+  <!-- 9. VERIFICAR -->
+  <h2 class="section" id="verificar">9. Verificar que todo funciona</h2>
+
+  <h3>Test de salud del API</h3>
+  <p>Abre un navegador o usa PowerShell para verificar que el API responde:</p>
+  <pre><code><span class="cm"># Prueba básica de conectividad</span>
+<span class="kw">Invoke-RestMethod</span> -Uri <span class="st">"http://tu-servidor/api/auth/login"</span> `
+    -Method POST `
+    -ContentType <span class="st">"application/json"</span> `
+    -Body <span class="st">'{"email":"admin@mdental.mx","password":"TU_PASSWORD_ADMIN"}'</span></code></pre>
+
+  <p>Una respuesta exitosa devuelve un JSON con <code>token</code>:</p>
+  <pre><code>{
+  <span class="st">"success"</span>: <span class="nu">true</span>,
+  <span class="st">"data"</span>: {
+    <span class="st">"token"</span>: <span class="st">"eyJhbGciOiJIUzI1NiIs..."</span>,
+    <span class="st">"nombre"</span>: <span class="st">"Admin"</span>,
+    <span class="st">"email"</span>: <span class="st">"admin@mdental.mx"</span>,
+    <span class="st">"rol"</span>: <span class="st">"admin"</span>
+  }
+}</code></pre>
+
+  <h3>Checklist de verificación</h3>
+  <ul class="checklist">
+    <li>IIS muestra el sitio <code>MediCareAPI</code> como <em>Iniciado</em></li>
+    <li>El Application Pool <code>MediCareAPI</code> está en ejecución</li>
+    <li>La base de datos <code>MediCareDB</code> tiene todas las tablas creadas</li>
+    <li>La tabla <code>Usuarios</code> tiene al menos una fila (la cuenta admin)</li>
+    <li>El endpoint <code>POST /api/auth/login</code> devuelve token con las credenciales admin</li>
+    <li>HTTPS funciona con certificado válido (si configurado)</li>
+    <li>El fronted puede conectarse al API (CORS configurado con el dominio correcto)</li>
+  </ul>
+
+  <hr>
+
+  <!-- 10. TROUBLESHOOTING -->
+  <h2 class="section" id="troubleshooting">10. Solución de problemas comunes</h2>
+
+  <table>
+    <tr><th>Error</th><th>Causa probable</th><th>Solución</th></tr>
+    <tr>
+      <td><code>HTTP 500.30</code></td>
+      <td>.NET Hosting Bundle no instalado o versión incorrecta</td>
+      <td>Reinstala el Hosting Bundle y ejecuta <code>iisreset</code></td>
+    </tr>
+    <tr>
+      <td><code>HTTP 500.19</code></td>
+      <td>Error en <code>web.config</code></td>
+      <td>Verifica que el archivo no tiene errores de sintaxis XML</td>
+    </tr>
+    <tr>
+      <td>La app arranca pero no crea tablas</td>
+      <td>El usuario de SQL no tiene permisos suficientes</td>
+      <td>Asegúrate de que el usuario es <code>db_owner</code> de <code>MediCareDB</code></td>
+    </tr>
+    <tr>
+      <td><code>InvalidOperationException: Jwt:Key obligatoria</code></td>
+      <td>La variable <code>Jwt__Key</code> no está configurada</td>
+      <td>Agrega la variable de entorno en IIS y reinicia el sitio</td>
+    </tr>
+    <tr>
+      <td>No se crea el usuario admin</td>
+      <td>Ya existían usuarios en la BD, o faltan variables <code>Seed__*</code></td>
+      <td>Verifica que la tabla <code>Usuarios</code> esté vacía y que las variables estén configuradas</td>
+    </tr>
+    <tr>
+      <td>Error de conexión a SQL Server</td>
+      <td>Cadena de conexión incorrecta o servicio detenido</td>
+      <td>Verifica el nombre de instancia y que el servicio SQL está corriendo</td>
+    </tr>
+    <tr>
+      <td>CORS error en el frontend</td>
+      <td>El dominio del frontend no está en la lista de orígenes permitidos</td>
+      <td>Agrega el dominio a <code>Cors:Origins</code> en <code>appsettings.json</code> y redespliega</td>
+    </tr>
+    <tr>
+      <td><code>HTTP 401</code> en todas las peticiones</td>
+      <td>El token JWT se genera con una clave diferente a la de validación</td>
+      <td>Asegúrate de que <code>Jwt__Key</code> es la misma en todos los servidores</td>
+    </tr>
+  </table>
+
+  <h3>Ver logs de error del startup</h3>
+  <p>Si la app no arranca, activa los logs en <code>web.config</code>:</p>
+  <pre><code>&lt;<span class="kw">aspNetCore</span> ...
+    stdoutLogEnabled="<span class="nu">true</span>"
+    stdoutLogFile="<span class="st">.\logs\stdout</span>" ... /&gt;</code></pre>
+  <p>Crea la carpeta <code>logs</code> en el directorio de la app y da permisos de escritura al Application Pool. Los logs aparecerán en <code>C:\inetpub\wwwroot\MediCareAPI\logs\</code>.</p>
+
+  <div class="alert alert-warn">
+    <span class="icon">⚠️</span>
+    <span>Recuerda deshabilitar <code>stdoutLogEnabled</code> después de diagnosticar, ya que los logs pueden crecer mucho en producción.</span>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <p>MediCare API v2 — Documentación interna &nbsp;|&nbsp; Para soporte contacta al equipo de desarrollo</p>
+    <p style="margin-top:6px;">Generado el 22 de abril de 2026</p>
+  </div>
+
+</div>
+</body>
+</html>

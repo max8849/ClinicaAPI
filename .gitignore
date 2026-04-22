@@ -15,5 +15,8 @@ obj/
 # Env
 .env
 
-# Configuración de producción (contiene credenciales reales)
+# Configuración de producción (se gestiona con variables de entorno en servidor)
 appsettings.Production.json
+
+# Secretos locales de desarrollo
+secrets.json
